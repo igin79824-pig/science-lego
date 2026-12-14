@@ -1,0 +1,1798 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>府城美食雙語小當家：e度 AI × Scratch 3.0 × LEGO SPIKE 任務闖關平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '"Inter"', 'sans-serif'],
+          },
+          colors: {
+            tainan: {
+              cream: '#FDFBF7',
+              sand: '#F5EFE6',
+              terracotta: '#C84B31',
+              indigo: '#1E3A5F',
+              legoYellow: '#F59E0B',
+              scratchOrange: '#F97316',
+              spikeTeal: '#0F9D9A',
+              aiPurple: '#6D28D9',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FDFBF7;
+      color: #1E293B;
+    }
+
+    /* Scratch 3.0 擬真積木樣式 */
+    .scratch-block {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.92rem;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      line-height: 1.45;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .scratch-hat {
+      border-top-left-radius: 22px;
+      border-top-right-radius: 22px;
+      padding-top: 11px;
+    }
+    .scratch-pill {
+      background: rgba(255, 255, 255, 0.96);
+      color: #1E293B;
+      padding: 2px 10px;
+      border-radius: 9999px;
+      font-weight: 800;
+      font-size: 0.82rem;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.16);
+    }
+    .scratch-reporter {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 10px;
+      border-radius: 9999px;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.82rem;
+      border: 1px solid rgba(255,255,255,0.45);
+    }
+    .blk-event { background-color: #FFBF00; border-color: #CC9900; color: #3D2B00; }
+    .blk-control { background-color: #FFAB19; border-color: #CF8B17; }
+    .blk-looks { background-color: #9966FF; border-color: #774DCB; }
+    .blk-variables { background-color: #FF8C1A; border-color: #DB6E00; }
+    .blk-list { background-color: #FF661A; border-color: #D94D00; }
+    .blk-operators { background-color: #59C059; border-color: #389438; }
+    .blk-spike { background-color: #0F9D9A; border-color: #0A7371; }
+    .blk-tts { background-color: #0FBD8C; border-color: #0B8E69; }
+
+    /* 指針旋轉平滑動畫 */
+    #simPointer {
+      transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: 150px 150px;
+    }
+
+    /* 淡入切換動畫 */
+    .panel-fade {
+      animation: fadeInSlide 0.24s ease-out;
+    }
+    @keyframes fadeInSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* A4 列印樣式 */
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      #printArea { display: block !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-amber-200 selection:text-slate-900">
+
+  <!-- 非阻斷 Toast 提示框 -->
+  <div id="toastBox" class="no-print fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-2xl bg-tainan-indigo text-white px-5 py-3.5 shadow-2xl border border-slate-600 flex items-center gap-3">
+    <span id="toastIcon" class="text-xl">✅</span>
+    <span id="toastMsg" class="text-sm font-bold leading-snug">操作完成</span>
+  </div>
+
+  <!-- 自訂重設確認對話框 (取代 confirm) -->
+  <div id="confirmModal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <h3 class="text-lg font-black text-slate-900 mb-2">確定重設所有闖關進度？</h3>
+      <p class="text-sm text-slate-600 mb-6">將會清除所有勾選的子任務、零件清點紀錄、學生姓名，並將美食學習單恢復為預設五道小吃。</p>
+      <div class="flex justify-end gap-3">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">取消</button>
+        <button onclick="executeResetAll()" class="px-4 py-2 rounded-xl bg-tainan-terracotta hover:bg-red-700 text-white font-bold text-sm">確定重設</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 抽屜式 Modal 1：課程主軸與核心概念總覽 -->
+  <div id="visionModal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-tainan-cream rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl border-2 border-amber-300 my-auto max-h-[90vh] overflow-y-auto space-y-6">
+      <div class="flex items-start justify-between gap-4 border-b border-amber-200 pb-4">
+        <div>
+          <span class="text-xs font-black px-3 py-1 rounded-full bg-tainan-terracotta text-white">CURRICULUM VISION & CORE CONCEPTS</span>
+          <h2 class="text-xl sm:text-2xl font-black text-tainan-indigo mt-2">🎯 課程主軸、四大核心概念與三層架構</h2>
+        </div>
+        <button onclick="toggleModal('visionModal', false)" class="w-10 h-10 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-800 font-black text-lg flex items-center justify-center shrink-0">✕</button>
+      </div>
+
+      <!-- 專題驅動問題 -->
+      <div class="rounded-2xl bg-gradient-to-r from-tainan-terracotta to-tainan-scratchOrange text-white p-5 shadow">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-200 mb-1">專題核心驅動問題（Driving Question）</div>
+        <p class="text-base sm:text-lg font-black leading-snug">
+          「如何結合 e度 AI 歷史探究、Scratch 3.0 運算邏輯與 LEGO 實體機構，打造能向國際友人介紹府城美食故事的雙語互動推薦機？」
+        </p>
+      </div>
+
+      <!-- 四大核心概念 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-4 border-2 border-purple-200">
+          <div class="text-xs font-black text-tainan-aiPurple">01｜媒體識讀與雙閱讀</div>
+          <h4 class="font-black text-slate-900 mt-0.5">AI 結構化提問與事實查核</h4>
+          <p class="text-xs text-slate-600 mt-1 leading-relaxed">用填空指令向「e度」查詢府城小吃歷史與英文菜名，並透過雙閱讀刪改過難單字，保留讓外國人一聽就懂的食材意譯英文。</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border-2 border-orange-200">
+          <div class="text-xs font-black text-tainan-scratchOrange">02｜運算思維與資料結構</div>
+          <h4 class="font-black text-slate-900 mt-0.5">清單匯入與變數角度映射</h4>
+          <p class="text-xs text-slate-600 mt-1 leading-relaxed">透過 `.txt` 匯入清單，並以變數 `隨機美食編號` 搭配公式 `(編號 - 1) × 72°`，讓舞台圖片、英文語音與實體轉盤精準同步。</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border-2 border-teal-200">
+          <div class="text-xs font-black text-tainan-spikeTeal">03｜機電整合與硬體公約</div>
+          <h4 class="font-black text-slate-900 mt-0.5">零經驗 12 零件水平指針盤</h4>
+          <p class="text-xs text-slate-600 mt-1 leading-relaxed">全班統一硬體公約（A 埠中型馬達、B 埠力感測器），用 12 個定量零件組裝低重心水平指針盤，100% 不散架、不纏線。</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border-2 border-sky-200">
+          <div class="text-xs font-black text-tainan-indigo">04｜在地文化與人機協作</div>
+          <h4 class="font-black text-slate-900 mt-0.5">雙語文化導覽博覽會</h4>
+          <p class="text-xs text-slate-600 mt-1 leading-relaxed">採用「機器人 TTS 唸出英文菜名與推薦句 ＋ 小五學生用中文/雙語口頭補充府城歷史典故」的人機協作發表模式。</p>
+        </div>
+      </div>
+
+      <!-- 點選式三層式系統架構 -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
+        <div class="text-sm font-black text-slate-900">🔄 點擊查看三層式「知識 → 邏輯 → 機構」分工：</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <button onclick="selectModalArch(1)" id="mArch1" class="p-3 rounded-xl border-2 border-tainan-aiPurple bg-purple-50 text-left transition">
+            <div class="text-xs font-black text-tainan-aiPurple">第 1 層・知識語料層</div>
+            <div class="font-black text-sm text-slate-900">教育雲「e度 AI」</div>
+          </button>
+          <button onclick="selectModalArch(2)" id="mArch2" class="p-3 rounded-xl border-2 border-slate-200 bg-white text-left transition">
+            <div class="text-xs font-black text-tainan-scratchOrange">第 2 層・數位邏輯層</div>
+            <div class="font-black text-sm text-slate-900">Scratch 3.0 舞台清單</div>
+          </button>
+          <button onclick="selectModalArch(3)" id="mArch3" class="p-3 rounded-xl border-2 border-slate-200 bg-white text-left transition">
+            <div class="text-xs font-black text-tainan-spikeTeal">第 3 層・實體機構層</div>
+            <div class="font-black text-sm text-slate-900">LEGO SPIKE 機器人</div>
+          </button>
+        </div>
+        <div id="mArchDetail" class="p-3.5 rounded-xl bg-slate-900 text-amber-200 text-xs sm:text-sm leading-relaxed">
+          <strong>第 1 層（教育雲 e度 AI）：</strong>負責生成 30 字內府城小吃歷史典故、食材意譯英文菜名與 10 字內英文推薦短句，經過學生雙閱讀查核後匯出為 `01_臺南美食詞庫.txt`。
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button onclick="toggleModal('visionModal', false)" class="px-6 py-2.5 rounded-xl bg-tainan-indigo text-white font-black text-sm">回到闖關工作區</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 抽屜式 Modal 2：教師課堂 40 分鐘倒數計時器 -->
+  <div id="timerModal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 text-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border-2 border-amber-400/50 space-y-6">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">⏱️</span>
+          <h3 class="text-lg font-black text-amber-300">教師課堂節奏倒數計時器</h3>
+        </div>
+        <button onclick="toggleModal('timerModal', false)" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-white font-bold">✕</button>
+      </div>
+
+      <div class="text-center py-4 bg-slate-950 rounded-2xl border border-slate-800">
+        <div id="timerLabel" class="text-xs font-bold text-amber-300 mb-1">目前設定：單節完整時間（40 分鐘）</div>
+        <div id="timerDisplay" class="text-6xl font-black font-mono tracking-widest text-white">40:00</div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="setTimerMinutes(40, '整節課堂 (40分)')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">40:00 整節</button>
+        <button onclick="setTimerMinutes(20, 'AI 探究 / 實作 (20分)')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">20:00 探究</button>
+        <button onclick="setTimerMinutes(15, '機構快組 / 程式 (15分)')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">15:00 實作</button>
+        <button onclick="setTimerMinutes(12, '藍牙連線 / 互檢 (12分)')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">12:00 連線</button>
+        <button onclick="setTimerMinutes(8, '小組導覽演練 (8分)')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">08:00 演練</button>
+        <button onclick="setTimerMinutes(3, '12件零件清點歸位 (3分)')" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">03:00 歸位</button>
+      </div>
+
+      <div class="flex gap-3">
+        <button onclick="toggleTimer()" id="timerStartBtn" class="flex-1 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-sm shadow">▶ 開始計時</button>
+        <button onclick="resetTimer()" class="px-5 py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm">↺ 重設</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 頂部導覽與 Tier 1：六大階段總覽點選列 (無長頁面捲動干擾) -->
+  <!-- ===================================================================== -->
+  <header class="no-print sticky top-0 z-40 bg-white/95 backdrop-blur border-b-2 border-amber-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 space-y-3">
+      <!-- 第一列：標題、快捷抽屜鈕、總進度條 -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-tainan-terracotta to-tainan-legoYellow text-white flex items-center justify-center font-black text-lg shadow">
+            府
+          </div>
+          <div>
+            <h1 class="text-sm sm:text-lg font-black text-tainan-indigo leading-tight">
+              府城美食雙語小當家：<span class="text-tainan-aiPurple">e度</span> × <span class="text-tainan-scratchOrange">Scratch</span> × <span class="text-tainan-spikeTeal">LEGO</span>
+            </h1>
+            <div class="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+              <span>小五零經驗闖關版</span>
+              <span>•</span>
+              <span class="text-tainan-terracotta">硬體公約：A埠馬達 / B埠力感測器</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 快捷工具按鈕 + 總進度 -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="toggleModal('visionModal', true)" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-black flex items-center gap-1 transition">
+            <span>🎯</span><span>課程主軸與概念</span>
+          </button>
+
+          <button onclick="toggleModal('timerModal', true)" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-black flex items-center gap-1.5 transition">
+            <span>⏱️</span><span id="miniTimerBadge" class="font-mono">40:00</span>
+          </button>
+
+          <div class="bg-tainan-sand px-3 py-1.5 rounded-xl border border-amber-200 flex items-center gap-2">
+            <span class="text-[11px] font-black text-slate-700">總進度</span>
+            <div class="w-20 sm:w-28 h-2.5 bg-slate-200 rounded-full overflow-hidden">
+              <div id="globalProgressBar" class="h-full bg-gradient-to-r from-tainan-terracotta via-tainan-scratchOrange to-tainan-spikeTeal transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <span id="globalProgressText" class="text-xs font-black text-tainan-terracotta">0/18</span>
+          </div>
+
+          <button onclick="openConfirmModal()" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold" title="重設所有紀錄">↺</button>
+        </div>
+      </div>
+
+      <!-- Tier 1：六大關卡階段點選按鈕列 -->
+      <nav aria-label="六節課闖關階段導覽" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2" id="tier1StageNav">
+        <!-- 由 JS 動態渲染 Stage 1 ~ Stage 6 -->
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 主工作區：僅顯示當前選中的單一階段與其三層子任務 (Tier 2) -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-6 space-y-5">
+
+    <!-- 當前關卡標題橫幅 & Tier 2 分層子任務步驟條 (Step 1 -> Step 2 -> Step 3) -->
+    <section class="no-print bg-white rounded-3xl p-4 sm:p-6 border-2 border-amber-200/90 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="stageBadgeTag" class="text-xs font-black px-2.5 py-0.5 rounded-full bg-tainan-terracotta text-white">STAGE 1 / 6</span>
+            <span id="stageTimeTag" class="text-xs font-bold text-slate-500">⏱️ 本節時長：40 分鐘</span>
+            <span id="stageConceptTag" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-900">核心概念：AI 雙閱讀查核</span>
+          </div>
+          <h2 id="stageMainTitle" class="text-lg sm:text-2xl font-black text-tainan-indigo mt-1.5">
+            第 1 節｜e度 AI 語料探究與雙語詞庫
+          </h2>
+        </div>
+
+        <div id="stageStatusPill" class="self-start sm:self-center px-3.5 py-1.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-black text-amber-900">
+          本關完成度：0 / 3 步
+        </div>
+      </div>
+
+      <!-- Tier 2：三層子任務點選步驟器 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="tier2StepNav">
+        <!-- 由 JS 動態渲染 Step 1, Step 2, Step 3 -->
+      </div>
+    </section>
+
+    <!-- 動態子任務內容畫布 (一次只呈現一個子任務的精準操作畫面) -->
+    <section id="subtaskWorkspace" class="panel-fade bg-white rounded-3xl p-5 sm:p-8 border-2 border-slate-200/90 shadow-sm">
+      <!-- 由 JS 動態注入當前選中 Stage + Step 的互動畫面 -->
+    </section>
+
+    <!-- 底部上下一步快捷推進列 -->
+    <div class="no-print flex items-center justify-between gap-3 pt-1 pb-6">
+      <button onclick="navigatePrevStep()" id="prevStepBtn" class="px-5 py-3 rounded-2xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-black text-xs sm:text-sm shadow-sm transition">
+        ← 上一步驟
+      </button>
+      <div class="text-xs font-bold text-slate-500 hidden sm:block" id="bottomStepIndicator">
+        目前位置：第 1 關・步驟 1 / 3
+      </div>
+      <button onclick="navigateNextStep()" id="nextStepBtn" class="px-6 py-3 rounded-2xl bg-tainan-indigo hover:bg-slate-800 text-white font-black text-xs sm:text-sm shadow-md transition">
+        下一步驟 →
+      </button>
+    </div>
+  </main>
+
+  <!-- 專用於 A4 列印的隱藏結構化區 (包含學習單與結業證書) -->
+  <div id="printArea" class="hidden p-8 space-y-6 text-black">
+    <div class="border-b-2 border-black pb-3 flex justify-between items-end">
+      <div>
+        <h1 class="text-2xl font-black">府城美食雙語小當家：e度 AI × Scratch 3.0 × LEGO SPIKE</h1>
+        <p class="text-sm mt-1">國小五年級彈性學習・雙語語料學習單與榮譽結業證書</p>
+      </div>
+      <div class="text-sm font-bold" id="printStudentHeader">班級：＿＿＿＿＿＿ 姓名：＿＿＿＿＿＿</div>
+    </div>
+
+    <div>
+      <h2 class="text-lg font-black mb-2">一、e度 AI 府城美食雙語與歷史查核單</h2>
+      <table class="w-full border-collapse border border-black text-xs">
+        <thead>
+          <tr class="bg-gray-100">
+            <th class="border border-black p-2 w-12">編號</th>
+            <th class="border border-black p-2 w-24">中文小吃</th>
+            <th class="border border-black p-2 w-40">食材意譯英文</th>
+            <th class="border border-black p-2">e度歷史小典故</th>
+            <th class="border border-black p-2">英文推薦短句</th>
+          </tr>
+        </thead>
+        <tbody id="printFoodRows"></tbody>
+      </table>
+    </div>
+
+    <div class="border-4 border-double border-black p-6 text-center space-y-3 mt-8">
+      <div class="text-xs font-bold tracking-widest">TAINAN BILINGUAL AI & ROBOTICS CERTIFICATE</div>
+      <div class="text-2xl font-black">榮 譽 結 業 證 書</div>
+      <p class="text-sm leading-relaxed" id="printCertBody"></p>
+      <div class="pt-4 flex justify-between text-xs font-bold">
+        <span>臺南市國小五年級彈性學習課程</span>
+        <span>教師簽章：＿＿＿＿＿＿＿＿</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 完整互動邏輯腳本 -->
+  <!-- ===================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. 六大階段 (Tier 1) 與 18 個子任務 (Tier 2) 結構化定義
+    // -----------------------------------------------------------------------
+    const STAGES = [
+      {
+        id: 1,
+        shortNav: "第1關｜e度 AI 語料",
+        title: "第 1 節｜e度 AI 語料探究與雙語詞庫",
+        concept: "AI 提示詞工程與雙閱讀查核",
+        time: "40 分鐘",
+        badgeName: "AI 語料小偵探",
+        badgeIcon: "🕵️‍♂️",
+        steps: [
+          { id: "1-1", label: "步驟 1.1｜複製 e度提問指令", time: "0–12m" },
+          { id: "1-2", label: "步驟 1.2｜填寫雙語學習單與匯出", time: "12–32m" },
+          { id: "1-3", label: "步驟 1.3｜語料品質檢核過關", time: "32–40m" }
+        ]
+      },
+      {
+        id: 2,
+        shortNav: "第2關｜LEGO 12零件",
+        title: "第 2 節｜認識 LEGO 套件與 12 零件極簡轉盤",
+        concept: "零經驗結構認知與 Port A/B 公約",
+        time: "40 分鐘",
+        badgeName: "LEGO 組裝小職人",
+        badgeIcon: "🛠️",
+        steps: [
+          { id: "2-1", label: "步驟 2.1｜清點 12 件定量零件包", time: "0–12m" },
+          { id: "2-2", label: "步驟 2.2｜四步驟組裝水平指針盤", time: "12–30m" },
+          { id: "2-3", label: "步驟 2.3｜結構穩固與防纏線檢核", time: "30–40m" }
+        ]
+      },
+      {
+        id: 3,
+        shortNav: "第3關｜藍牙與馬達",
+        title: "第 3 節｜藍牙連線與第一次馬達／感測器測試",
+        concept: "Scratch Link 藍牙通訊與 72° 角度分割",
+        time: "40 分鐘",
+        badgeName: "機電連線先鋒",
+        badgeIcon: "📡",
+        steps: [
+          { id: "3-1", label: "步驟 3.1｜Scratch Link 藍牙三步配對", time: "0–12m" },
+          { id: "3-2", label: "步驟 3.2｜馬達 72° 測試與角度計算器", time: "12–30m" },
+          { id: "3-3", label: "步驟 3.3｜硬體訊號與觸發檢核", time: "30–40m" }
+        ]
+      },
+      {
+        id: 4,
+        shortNav: "第4關｜清單與角度",
+        title: "第 4 節｜清單匯入、隨機盲抽與角度對應",
+        concept: "資料結構（清單）與 (編號-1)×72° 公式",
+        time: "40 分鐘",
+        badgeName: "運算邏輯大師",
+        badgeIcon: "🧩",
+        steps: [
+          { id: "4-1", label: "步驟 4.1｜一秒匯入 .txt 與造型對齊", time: "0–15m" },
+          { id: "4-2", label: "步驟 4.2｜互動積木解析與地雷防呆", time: "15–32m" },
+          { id: "4-3", label: "步驟 4.3｜圖文與指針同步校準檢核", time: "32–40m" }
+        ]
+      },
+      {
+        id: 5,
+        shortNav: "第5關｜語音與模擬",
+        title: "第 5 節｜AI 語音播報連動與盲抽防呆",
+        concept: "文字轉語音（TTS）與盲抽介面隱藏",
+        time: "40 分鐘",
+        badgeName: "聲光整合工程師",
+        badgeIcon: "🔊",
+        steps: [
+          { id: "5-1", label: "步驟 5.1｜拼組英語 TTS 朗讀積木", time: "0–15m" },
+          { id: "5-2", label: "步驟 5.2｜s3 + LEGO 雙向即時模擬器", time: "15–30m" },
+          { id: "5-3", label: "步驟 5.3｜盲抽隱藏與電線安全檢核", time: "30–40m" }
+        ]
+      },
+      {
+        id: 6,
+        shortNav: "第6關｜發表與歸位",
+        title: "第 6 節｜雙語文化博覽會與零件清點歸位",
+        concept: "人機雙語導覽發表與器材零遺失管理",
+        time: "40 分鐘",
+        badgeName: "府城美食雙語小當家",
+        badgeIcon: "🏆",
+        steps: [
+          { id: "6-1", label: "步驟 6.1｜雙語導覽員口語提示卡", time: "0–20m" },
+          { id: "6-2", label: "步驟 6.2｜榮譽徽章牆與 A4 證書列印", time: "20–32m" },
+          { id: "6-3", label: "步驟 6.3｜3 分鐘 12 零件歸位核對", time: "32–40m" }
+        ]
+      }
+    ];
+
+    const DEFAULT_FOODS = [
+      {
+        zh: "牛肉湯",
+        en: "Tainan Beef Soup",
+        history: "鄰近善化牛墟，清晨現宰溫體牛用滾燙高湯一沖即熟，是臺南經典早餐。",
+        pitch: "Fresh warm beef sliced in rich broth! Must try in Tainan!",
+        emoji: "🍲"
+      },
+      {
+        zh: "蝦捲",
+        en: "Tainan Shrimp Roll",
+        history: "源自安平漁港，將新鮮火燒蝦與魚漿包入豬網油酥炸，外酥內鮮。",
+        pitch: "Crispy golden shrimp rolls from Anping! Crunchy and juicy!",
+        emoji: "🍤"
+      },
+      {
+        zh: "棺材板",
+        en: "Crispy Creamy Bread Box",
+        history: "1940年代赤崁樓旁師傅創意研發，厚片炸吐司挖空填入雞肝海鮮濃湯。",
+        pitch: "Golden fried bread box filled with creamy seafood soup!",
+        emoji: "🍞"
+      },
+      {
+        zh: "小卷米粉",
+        en: "Squid Rice Noodles",
+        history: "漁民將現撈小卷川燙保留鮮甜海味，搭配粗米粉煮出清甜湯頭。",
+        pitch: "Sweet ocean squid with chewy rice noodles in clear soup!",
+        emoji: "🦑"
+      },
+      {
+        zh: "芒果冰",
+        en: "Tainan Mango Shaved Ice",
+        history: "臺南玉井是愛文芒果故鄉，盛夏將香甜果肉鋪滿雪花冰消暑又迷人。",
+        pitch: "Sweet Yujing mango on fluffy shaved ice! Best summer treat!",
+        emoji: "🥭"
+      }
+    ];
+
+    const LEGO_PARTS_LIST = [
+      { id: "p1", name: "SPIKE Prime 主機", qty: "× 1", note: "平放桌面，確認已充電" },
+      { id: "p2", name: "中型馬達 (Medium Motor)", qty: "× 1", note: "一律插在主機【A 埠】" },
+      { id: "p3", name: "力感測器 (Force Sensor)", qty: "× 1", note: "一律插在主機【B 埠】" },
+      { id: "p4", name: "紅色長樑指針 (11孔或13孔)", qty: "× 1", note: "作為轉盤指示針" },
+      { id: "p5", name: "黑色十字軸 (6單位長)", qty: "× 1", note: "垂直插入馬達中心軸孔" },
+      { id: "p6", name: "黃色/灰色軸套 (Bushing)", qty: "× 2", note: "上下夾緊長樑指針防飛出" },
+      { id: "p7", name: "黑色短插銷 (Connector Peg)", qty: "× 4", note: "固定馬達與主機側邊孔位" },
+      { id: "p8", name: "厚紙板 5 等分扇形圓盤", qty: "× 1", note: "畫好 5 道臺南小吃圖示" }
+    ];
+
+    const LEGO_ASSEMBLY_STEPS = [
+      {
+        step: 1,
+        title: "步驟 1：主機平放與認識 A / B 連接埠公約",
+        desc: "將 SPIKE 主機正面朝上平放在桌面。全班統一硬體公約：左上方插【A 埠】接中型馬達、右上方插【B 埠】接力感測器，絕對不插錯洞！",
+        svg: `
+          <svg viewBox="0 0 420 230" class="w-full max-w-md mx-auto">
+            <rect x="10" y="10" width="400" height="210" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+            <rect x="115" y="45" width="190" height="125" rx="16" fill="#FFFFFF" stroke="#0F9D9A" stroke-width="3"/>
+            <rect x="135" y="65" width="85" height="60" rx="8" fill="#FEF3C7" stroke="#F59E0B" stroke-width="2"/>
+            <g fill="#F59E0B">
+              <circle cx="152" cy="80" r="3.5"/><circle cx="170" cy="80" r="3.5"/><circle cx="188" cy="80" r="3.5"/><circle cx="205" cy="80" r="3.5"/>
+              <circle cx="152" cy="95" r="3.5"/><circle cx="170" cy="95" r="3.5"/><circle cx="188" cy="95" r="3.5"/><circle cx="205" cy="95" r="3.5"/>
+              <circle cx="152" cy="110" r="3.5"/><circle cx="170" cy="110" r="3.5"/><circle cx="188" cy="110" r="3.5"/><circle cx="205" cy="110" r="3.5"/>
+            </g>
+            <circle cx="262" cy="95" r="16" fill="#0F9D9A"/>
+            <text x="262" y="99" text-anchor="middle" fill="#FFF" font-size="11" font-weight="bold">電源</text>
+            <rect x="130" y="33" width="38" height="20" rx="5" fill="#0F9D9A"/>
+            <text x="149" y="47" text-anchor="middle" fill="#FFF" font-size="11" font-weight="bold">A 埠</text>
+            <rect x="252" y="33" width="38" height="20" rx="5" fill="#F59E0B"/>
+            <text x="271" y="47" text-anchor="middle" fill="#FFF" font-size="11" font-weight="bold">B 埠</text>
+            <text x="210" y="195" text-anchor="middle" fill="#1E3A5F" font-size="13" font-weight="bold">SPIKE 主機正面朝上平放，認明 A 埠與 B 埠</text>
+          </svg>`
+      },
+      {
+        step: 2,
+        title: "步驟 2：連接 A 埠中型馬達並垂直向上放置",
+        desc: "取出中型馬達，將電線插進主機【A 埠】。用 4 顆黑色短插銷把馬達固定在主機側邊（或平放旁側），讓馬達的「旋轉軸心朝正上方」。",
+        svg: `
+          <svg viewBox="0 0 420 230" class="w-full max-w-md mx-auto">
+            <rect x="10" y="10" width="400" height="210" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+            <rect x="45" y="85" width="150" height="95" rx="14" fill="#FFFFFF" stroke="#0F9D9A" stroke-width="3"/>
+            <text x="120" y="138" text-anchor="middle" fill="#0F172A" font-size="13" font-weight="bold">SPIKE 主機</text>
+            <path d="M 110 85 C 110 40, 270 40, 270 85" fill="none" stroke="#0F9D9A" stroke-width="4" stroke-dasharray="6,3"/>
+            <rect x="92" y="75" width="34" height="18" rx="4" fill="#0F9D9A"/>
+            <text x="109" y="88" text-anchor="middle" fill="#FFF" font-size="10" font-weight="bold">A 埠</text>
+            <rect x="235" y="95" width="80" height="85" rx="12" fill="#E2E8F0" stroke="#475569" stroke-width="3"/>
+            <circle cx="275" cy="95" r="14" fill="#0F9D9A"/>
+            <text x="275" y="142" text-anchor="middle" fill="#1E293B" font-size="12" font-weight="bold">中型馬達</text>
+            <text x="275" y="72" text-anchor="middle" fill="#0F9D9A" font-size="12" font-weight="bold">↑ 旋轉軸心朝上</text>
+          </svg>`
+      },
+      {
+        step: 3,
+        title: "步驟 3：套上厚紙板 5 等分圓盤與長樑指針",
+        desc: "將黑色十字軸插入馬達中心，依序套入：①厚紙板五等分扇形圓盤 → ②第一顆黃色軸套 → ③紅色長樑指針 → ④第二顆黃色軸套夾緊！",
+        svg: `
+          <svg viewBox="0 0 420 230" class="w-full max-w-md mx-auto">
+            <rect x="10" y="10" width="400" height="210" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+            <rect x="165" y="130" width="90" height="75" rx="10" fill="#CBD5E1" stroke="#475569" stroke-width="2.5"/>
+            <rect x="206" y="45" width="8" height="85" fill="#1E293B"/>
+            <ellipse cx="210" cy="98" rx="105" ry="30" fill="#FEF08A" stroke="#CA8A04" stroke-width="2.5"/>
+            <rect x="200" y="82" width="20" height="10" rx="3" fill="#F59E0B" stroke="#78350F"/>
+            <rect x="202" y="68" width="95" height="12" rx="6" fill="#DC2626" stroke="#7F1D1D" stroke-width="2"/>
+            <rect x="200" y="56" width="20" height="10" rx="3" fill="#F59E0B" stroke="#78350F"/>
+            <text x="95" y="62" fill="#B45309" font-size="11" font-weight="bold">上下兩顆黃色軸套夾緊指針</text>
+            <text x="315" y="105" fill="#854D0E" font-size="11" font-weight="bold">5等分圓盤</text>
+          </svg>`
+      },
+      {
+        step: 4,
+        title: "步驟 4：接上 B 埠力感測器並對準 0° 起始位置",
+        desc: "把力感測器電線插進主機【B 埠】作為實體抽籤按鈕。手動輕轉長樑指針，讓它正對圓盤上的「#1 牛肉湯」扇形中央！",
+        svg: `
+          <svg viewBox="0 0 420 230" class="w-full max-w-md mx-auto">
+            <rect x="10" y="10" width="400" height="210" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+            <rect x="35" y="95" width="75" height="55" rx="10" fill="#FFFFFF" stroke="#F59E0B" stroke-width="3"/>
+            <rect x="50" y="83" width="45" height="14" rx="5" fill="#EF4444"/>
+            <text x="72" y="127" text-anchor="middle" fill="#1E293B" font-size="11" font-weight="bold">B埠 力感測器</text>
+            <path d="M 110 122 L 155 122" stroke="#F59E0B" stroke-width="4" stroke-dasharray="5,3"/>
+            <rect x="155" y="85" width="110" height="80" rx="12" fill="#FFFFFF" stroke="#0F9D9A" stroke-width="2.5"/>
+            <text x="210" y="130" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="bold">SPIKE 主機</text>
+            <circle cx="335" cy="115" r="52" fill="#FEF3C7" stroke="#0F9D9A" stroke-width="3"/>
+            <line x1="335" y1="115" x2="335" y2="68" stroke="#DC2626" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="335" cy="115" r="8" fill="#F59E0B"/>
+            <text x="335" y="185" text-anchor="middle" fill="#0F9D9A" font-size="11" font-weight="bold">指針對準 #1 扇形 (0°)</text>
+          </svg>`
+      }
+    ];
+
+    const BLOCK_INSPECTOR_ITEMS = [
+      {
+        id: "blk1",
+        tag: "事件觸發",
+        title: "當 B 埠力感測器被按下",
+        colorClass: "blk-spike",
+        blockHtml: `<div class="scratch-block scratch-hat blk-spike">當 <span class="scratch-pill">B 埠</span> 力感測器 <span class="scratch-pill">被按下</span></div>`,
+        explain: "硬體輸入起點！當外國客人按下接在 B 埠的紅色力感測器按鈕時，整串抽籤程式才會啟動。"
+      },
+      {
+        id: "blk2",
+        tag: "變數與清單長度",
+        title: "隨機美食編號設為 1 到 清單的長度",
+        colorClass: "blk-variables",
+        blockHtml: `<div class="scratch-block blk-variables">變數 <span class="scratch-pill">隨機美食編號</span> 設為 <span class="scratch-reporter blk-operators">隨機取數 <span class="scratch-pill">1</span> 到 <span class="scratch-reporter blk-list"><span class="scratch-pill">美食清單</span> 的長度</span></span></div>`,
+        explain: "⚠️ 易錯重點：這裡必須放橘紅色的「清單的長度」（回傳 5），而不是「清單的第 ( ) 項」！變數名稱也記得要從 my variable 改成「隨機美食編號」。"
+      },
+      {
+        id: "blk3",
+        tag: "馬達角度映射公式",
+        title: "A 埠馬達轉到 (隨機美食編號 - 1) × 72 度",
+        colorClass: "blk-spike",
+        blockHtml: `<div class="scratch-block blk-spike"><span class="scratch-pill">A 埠</span> 馬達以最短路徑轉到 <span class="scratch-reporter blk-operators"><span class="scratch-reporter blk-operators"><span class="scratch-reporter blk-variables">隨機美食編號</span> - <span class="scratch-pill">1</span></span> × <span class="scratch-pill">72</span></span> 度</div>`,
+        explain: "圓周 360° 平分給 5 道小吃，每格 72°。抽到第 1 號轉到 (1-1)×72 = 0°；抽到第 2 號轉到 72°；第 3 號轉到 144°，指針永遠停在對應小吃上！"
+      },
+      {
+        id: "blk4",
+        tag: "舞台造型同步",
+        title: "造型換成 (隨機美食編號)",
+        colorClass: "blk-looks",
+        blockHtml: `<div class="scratch-block blk-looks">造型換成 <span class="scratch-reporter blk-variables">隨機美食編號</span></div>`,
+        explain: "只要事先把 Scratch 角色的第 1～5 個造型順序排得跟清單一模一樣，直接把變數放進「造型換成」，電腦畫面就會瞬間跳出對應的小吃照片！"
+      }
+    ];
+
+    // -----------------------------------------------------------------------
+    // 2. 狀態管理 (localStorage 持久化)
+    // -----------------------------------------------------------------------
+    const STORAGE_KEY = "tainan_tiered_quest_v2";
+    let appState = {
+      activeStage: 1,
+      activeStepIndex: 0, // 0, 1, 2
+      completedSteps: [], // e.g. ["1-1", "1-2"]
+      checkedParts: [],   // e.g. ["p1", "p2"]
+      teardownParts: [],  // 第 6 關歸位清點
+      foods: JSON.parse(JSON.stringify(DEFAULT_FOODS)),
+      studentClass: "",
+      studentName: "",
+      simMode: "test",    // "test" | "blind"
+      selectedAssemblyStep: 1,
+      selectedBlockId: "blk3"
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState = { ...appState, ...parsed };
+          if (!Array.isArray(appState.foods) || appState.foods.length < 5) {
+            appState.foods = JSON.parse(JSON.stringify(DEFAULT_FOODS));
+          }
+        }
+      } catch (e) {
+        console.warn("讀取狀態略過:", e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn("儲存狀態略過:", e);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. 通用互動輔助函式 (Toast, Modal, 計時器)
+    // -----------------------------------------------------------------------
+    let toastTimeout = null;
+    function showToast(msg, icon = "✅") {
+      const box = document.getElementById("toastBox");
+      document.getElementById("toastMsg").textContent = msg;
+      document.getElementById("toastIcon").textContent = icon;
+      box.classList.remove("hidden");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => box.classList.add("hidden"), 3000);
+    }
+
+    function toggleModal(modalId, show) {
+      const el = document.getElementById(modalId);
+      if (!el) return;
+      if (show) el.classList.remove("hidden");
+      else el.classList.add("hidden");
+    }
+
+    function openConfirmModal() {
+      toggleModal("confirmModal", true);
+    }
+
+    function closeConfirmModal() {
+      toggleModal("confirmModal", false);
+    }
+
+    function executeResetAll() {
+      closeConfirmModal();
+      localStorage.removeItem(STORAGE_KEY);
+      appState = {
+        activeStage: 1,
+        activeStepIndex: 0,
+        completedSteps: [],
+        checkedParts: [],
+        teardownParts: [],
+        foods: JSON.parse(JSON.stringify(DEFAULT_FOODS)),
+        studentClass: "",
+        studentName: "",
+        simMode: "test",
+        selectedAssemblyStep: 1,
+        selectedBlockId: "blk3"
+      };
+      renderApp();
+      showToast("已重設所有闖關進度與資料！", "↺");
+    }
+
+    // 課程主軸 Modal 內三層架構切換
+    function selectModalArch(layer) {
+      const details = {
+        1: "<strong>第 1 層（教育雲 e度 AI）：</strong>負責生成 30 字內府城小吃歷史典故、食材意譯英文菜名與 10 字內英文推薦短句，經過學生雙閱讀查核後匯出為 `01_臺南美食詞庫.txt`。",
+        2: "<strong>第 2 層（Scratch 3.0 舞台與清單）：</strong>負責匯入 .txt 語料庫，用變數 `隨機美食編號` 同步驅動舞台小吃照片切換、英語文字轉語音（TTS）與計算馬達旋轉角度。",
+        3: "<strong>第 3 層（LEGO SPIKE 機器人）：</strong>使用 12 件定量零件組成「水平指針幸運盤」，B 埠力感測器接收實體按鈕觸發、A 埠中型馬達精準轉動長樑指針停在對應小吃扇形。"
+      };
+      [1, 2, 3].forEach(n => {
+        const btn = document.getElementById(`mArch${n}`);
+        if (n === layer) {
+          btn.className = "p-3 rounded-xl border-2 border-tainan-terracotta bg-amber-50 text-left transition";
+        } else {
+          btn.className = "p-3 rounded-xl border-2 border-slate-200 bg-white text-left transition";
+        }
+      });
+      document.getElementById("mArchDetail").innerHTML = details[layer];
+    }
+
+    // 40 分鐘倒數計時器
+    let timerTotal = 40 * 60;
+    let timerRem = 40 * 60;
+    let timerHandle = null;
+
+    function formatSec(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function updateTimerUI() {
+      const str = formatSec(timerRem);
+      document.getElementById("timerDisplay").textContent = str;
+      document.getElementById("miniTimerBadge").textContent = str;
+    }
+
+    function setTimerMinutes(mins, label) {
+      clearInterval(timerHandle);
+      timerHandle = null;
+      timerTotal = mins * 60;
+      timerRem = mins * 60;
+      document.getElementById("timerLabel").textContent = `目前設定：${label}`;
+      document.getElementById("timerStartBtn").textContent = "▶ 開始計時";
+      updateTimerUI();
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById("timerStartBtn");
+      if (timerHandle) {
+        clearInterval(timerHandle);
+        timerHandle = null;
+        btn.textContent = "▶ 繼續計時";
+      } else {
+        if (timerRem <= 0) timerRem = timerTotal;
+        btn.textContent = "⏸ 暫停計時";
+        timerHandle = setInterval(() => {
+          timerRem--;
+          updateTimerUI();
+          if (timerRem <= 0) {
+            clearInterval(timerHandle);
+            timerHandle = null;
+            btn.textContent = "▶ 重新開始";
+            showToast("⏰ 時間到！請完成本步驟檢核並進入下一關！", "⏰");
+          }
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(timerHandle);
+      timerHandle = null;
+      timerRem = timerTotal;
+      document.getElementById("timerStartBtn").textContent = "▶ 開始計時";
+      updateTimerUI();
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. Tier 1 (階段) 與 Tier 2 (子任務) 導覽與完成控制
+    // -----------------------------------------------------------------------
+    function selectStage(stageId) {
+      appState.activeStage = stageId;
+      appState.activeStepIndex = 0;
+      saveState();
+      renderApp();
+    }
+
+    function selectStep(stepIndex) {
+      appState.activeStepIndex = stepIndex;
+      saveState();
+      renderApp();
+    }
+
+    function toggleStepComplete(stepId, autoAdvance = false) {
+      const idx = appState.completedSteps.indexOf(stepId);
+      if (idx === -1) {
+        appState.completedSteps.push(stepId);
+        showToast(`太棒了！已完成子任務 ${stepId}！`, "🎉");
+        if (autoAdvance) {
+          navigateNextStep(true);
+          return;
+        }
+      } else {
+        appState.completedSteps.splice(idx, 1);
+      }
+      saveState();
+      renderApp();
+    }
+
+    function navigatePrevStep() {
+      if (appState.activeStepIndex > 0) {
+        appState.activeStepIndex--;
+      } else if (appState.activeStage > 1) {
+        appState.activeStage--;
+        appState.activeStepIndex = 2;
+      }
+      saveState();
+      renderApp();
+    }
+
+    function navigateNextStep(silent = false) {
+      if (appState.activeStepIndex < 2) {
+        appState.activeStepIndex++;
+      } else if (appState.activeStage < 6) {
+        appState.activeStage++;
+        appState.activeStepIndex = 0;
+        if (!silent) showToast(`已進入第 ${appState.activeStage} 關！`, "🚀");
+      } else {
+        if (!silent) showToast("恭喜！你已抵達最後一關的最終步驟！", "🏆");
+      }
+      saveState();
+      renderApp();
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. 各關卡專屬互動功能 (e度複製、學習單、LEGO步驟、角度計算、模擬器)
+    // -----------------------------------------------------------------------
+    function copyEdoPrompt() {
+      const text = `你好！我是臺南的國小五年級學生，正在幫外國朋友設計「府城美食雙語導覽機器人」。請用簡單好懂的語氣，幫我整理【牛肉湯、蝦捲、棺材板、小卷米粉、芒果冰】這 5 道臺南小吃的：\n1. 【一句話歷史由來】（30 字以內，為什麼這道菜在臺南很有名？）\n2. 【食材意譯英文名稱】（讓外國人一看就懂裡面有什麼，單字不要太難）\n3. 【英文推薦短句】（10 個英文單字以內，適合機器人唸出來的歡迎推薦語）`;
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("已複製「e度 AI 提問指令」！請貼到教育雲 e度發問", "📋");
+      } catch (e) {
+        showToast("複製失敗，請手動選取文字複製", "⚠️");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function updateFood(idx, field, val) {
+      appState.foods[idx][field] = val;
+      saveState();
+      const previewEl = document.getElementById("liveTxtPreview");
+      if (previewEl) previewEl.textContent = buildCleanTxt();
+    }
+
+    function resetDefaultFoods() {
+      appState.foods = JSON.parse(JSON.stringify(DEFAULT_FOODS));
+      saveState();
+      renderApp();
+      showToast("已還原五道府城經典小吃標準範例！", "✨");
+    }
+
+    function addSixthFood() {
+      if (appState.foods.length >= 6) return;
+      appState.foods.push({
+        zh: "豆花",
+        en: "Tainan Tofu Pudding",
+        history: "安平傳統古早味甜品，黃豆研磨綿密滑嫩，搭配黑糖水與紅豆。",
+        pitch: "Silky sweet tofu pudding with brown sugar syrup!",
+        emoji: "🍮"
+      });
+      saveState();
+      renderApp();
+      showToast("已新增第 6 道私房菜！", "➕");
+    }
+
+    function removeSixthFood() {
+      if (appState.foods.length > 5) {
+        appState.foods.pop();
+        saveState();
+        renderApp();
+        showToast("已移除第 6 道私房菜", "🗑️");
+      }
+    }
+
+    function buildCleanTxt() {
+      return appState.foods
+        .map(f => {
+          const en = (f.en || "").trim();
+          const pitch = (f.pitch || "").trim();
+          if (!en && !pitch) return "";
+          return pitch ? `${en}. ${pitch}` : en;
+        })
+        .filter(Boolean)
+        .join("\n");
+    }
+
+    function downloadTxtFile() {
+      const content = buildCleanTxt();
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "01_臺南美食詞庫.txt";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("已下載 01_臺南美食詞庫.txt（無編號、無空行純文字）！", "⬇️");
+    }
+
+    // Stage 2: 零件清點與組裝步驟切換
+    function togglePartCheck(partId, listType = "build") {
+      const targetArr = listType === "build" ? appState.checkedParts : appState.teardownParts;
+      const idx = targetArr.indexOf(partId);
+      if (idx === -1) targetArr.push(partId);
+      else targetArr.splice(idx, 1);
+      saveState();
+      renderApp();
+    }
+
+    function selectAssemblyStep(stepNum) {
+      appState.selectedAssemblyStep = stepNum;
+      saveState();
+      renderApp();
+    }
+
+    // Stage 3: 72° 角度計算器互動
+    function previewMotorAngle(dishNum) {
+      const deg = (dishNum - 1) * 72;
+      const needle = document.getElementById("miniCalcNeedle");
+      const readout = document.getElementById("miniCalcReadout");
+      if (needle) needle.style.transform = `rotate(${deg}deg)`;
+      if (readout) readout.innerHTML = `抽到第 <strong>#${dishNum}</strong> 號小吃 → 公式 <code class="bg-amber-100 px-1.5 py-0.5 rounded font-bold text-tainan-terracotta">(${dishNum} - 1) × 72° = ${deg}°</code>`;
+    }
+
+    // Stage 4: 積木解析點選
+    function selectInspectorBlock(blkId) {
+      appState.selectedBlockId = blkId;
+      saveState();
+      renderApp();
+    }
+
+    // Stage 5: s3 + LEGO 雙向即時模擬器
+    let simCurrentIdx = 0;
+    let simWheelDeg = 36;
+
+    function toggleSimMode(mode) {
+      appState.simMode = mode;
+      saveState();
+      renderApp();
+      showToast(mode === "test" ? "已切換為「測試模式」：顯示清單與角度" : "已切換為「盲抽發表模式」：隱藏清單防偷看！", mode === "test" ? "🔧" : "🎁");
+    }
+
+    function spinSimulatorWheel() {
+      const nextIdx = Math.floor(Math.random() * 5);
+      simCurrentIdx = nextIdx;
+      const targetCenter = nextIdx * 72 + 36;
+      const currentMod = simWheelDeg % 360;
+      const delta = (targetCenter - currentMod + 360) % 360;
+      simWheelDeg += 720 + (delta === 0 ? 360 : delta);
+
+      const pointer = document.getElementById("simPointer");
+      if (pointer) pointer.style.transform = `rotate(${simWheelDeg}deg)`;
+
+      setTimeout(() => {
+        renderSimulatorOutput(nextIdx);
+        speakSimDish(nextIdx);
+      }, 1050);
+    }
+
+    function renderSimulatorOutput(idx) {
+      const foods5 = appState.foods.slice(0, 5);
+      const item = foods5[idx] || foods5[0];
+      const num = idx + 1;
+      const deg = (num - 1) * 72;
+
+      const angleEl = document.getElementById("simAngleText");
+      const varEl = document.getElementById("simVarText");
+      const emojiEl = document.getElementById("simEmojiText");
+      const zhEl = document.getElementById("simZhText");
+      const enEl = document.getElementById("simEnText");
+      const pitchEl = document.getElementById("simPitchText");
+      const histEl = document.getElementById("simHistText");
+
+      if (angleEl) angleEl.textContent = `A埠馬達角度：${deg}°`;
+      if (varEl) varEl.textContent = `隨機美食編號 = ${num}`;
+      if (emojiEl) emojiEl.textContent = item.emoji || "🍽️";
+      if (zhEl) zhEl.textContent = `#${num} 臺南${item.zh}`;
+      if (enEl) enEl.textContent = item.en;
+      if (pitchEl) pitchEl.textContent = `"${item.pitch}"`;
+      if (histEl) histEl.textContent = item.history;
+    }
+
+    function speakSimDish(idx = simCurrentIdx) {
+      const foods5 = appState.foods.slice(0, 5);
+      const item = foods5[idx] || foods5[0];
+      const text = `${item.en}. ${item.pitch}`;
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "en-US";
+        u.rate = 0.92;
+        window.speechSynthesis.speak(u);
+      } else {
+        showToast("此瀏覽器不支援語音朗讀，請直接朗讀螢幕英文句", "ℹ️");
+      }
+    }
+
+    // Stage 6: 學生姓名儲存與列印準備
+    function updateStudentField(field, val) {
+      appState[field] = val;
+      saveState();
+      const clsDisplay = document.getElementById("certClsDisplay");
+      const nameDisplay = document.getElementById("certNameDisplay");
+      if (clsDisplay) clsDisplay.textContent = (appState.studentClass || "").trim() || "五年＿＿班 ＿＿號";
+      if (nameDisplay) nameDisplay.textContent = (appState.studentName || "").trim() || "＿＿＿＿＿";
+    }
+
+    function prepareAndPrint() {
+      const cls = (appState.studentClass || "").trim() || "五年＿＿班 ＿＿號";
+      const name = (appState.studentName || "").trim() || "＿＿＿＿＿";
+      document.getElementById("printStudentHeader").textContent = `班級座號：${cls}　學生姓名：${name}`;
+      document.getElementById("printFoodRows").innerHTML = appState.foods.map((f, i) => `
+        <tr>
+          <td class="border border-black p-2 text-center font-bold">#${i + 1}</td>
+          <td class="border border-black p-2 font-bold">${escapeHtml(f.zh)}</td>
+          <td class="border border-black p-2 font-bold">${escapeHtml(f.en)}</td>
+          <td class="border border-black p-2">${escapeHtml(f.history)}</td>
+          <td class="border border-black p-2">${escapeHtml(f.pitch)}</td>
+        </tr>
+      `).join("");
+      document.getElementById("printCertBody").innerHTML = `
+        茲證明 <strong>${escapeHtml(cls)} ${escapeHtml(name)}</strong> 同學<br>
+        完成《府城美食雙語小當家：e度 AI × Scratch 3.0 × LEGO SPIKE》六節課實作任務（總進度 ${appState.completedSteps.length}/18 步），具備 AI 雙閱讀查核、運算思維與機電整合能力，特頒此狀！
+      `;
+      window.print();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. 渲染當前選中子任務的動態畫面 (18 個獨立精準工作區)
+    // -----------------------------------------------------------------------
+    function renderWorkspaceContent(stage, stepObj) {
+      const isDone = appState.completedSteps.includes(stepObj.id);
+      const completeBtnHtml = `
+        <div class="mt-6 pt-5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="text-xs text-slate-500 font-bold">
+            完成本步驟操作後，點擊右側按鈕記錄進度並解鎖下一步：
+          </div>
+          <button onclick="toggleStepComplete('${stepObj.id}', ${!isDone})" class="w-full sm:w-auto px-6 py-3 rounded-2xl font-black text-sm shadow transition flex items-center justify-center gap-2 ${
+            isDone
+              ? "bg-emerald-100 text-emerald-900 border-2 border-emerald-400"
+              : "bg-gradient-to-r from-tainan-terracotta to-tainan-scratchOrange text-white hover:opacity-95"
+          }">
+            <span>${isDone ? "✅ 已完成此步驟（點擊可取消）" : "🎯 標記本步驟完成並前進 →"}</span>
+          </button>
+        </div>
+      `;
+
+      // ---------------- STAGE 1 ----------------
+      if (stepObj.id === "1-1") {
+        return `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xl font-black text-tainan-indigo">步驟 1.1｜領取任務與複製「e度 AI 結構化提問指令」</h3>
+              <span class="text-xs font-black px-3 py-1 rounded-full bg-purple-100 text-purple-900">⏱️ 建議時間：12 分鐘</span>
+            </div>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              五年級小當家你好！我們要向教育雲<strong>「e度 AI」</strong>查詢 5 道臺南經典小吃的歷史典故與食材意譯英文。為了避免 AI 回答太長或單字太難，請直接點擊下方按鈕複製「結構化提問指令」貼給 e度！
+            </p>
+            <div class="rounded-2xl bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white p-5 sm:p-6 space-y-4 shadow">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span class="text-xs font-black text-amber-300 uppercase tracking-wider">💬 給教育雲「e度」的探索指令卡</span>
+                <button onclick="copyEdoPrompt()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow transition">
+                  📋 一鍵複製提問指令
+                </button>
+              </div>
+              <div class="bg-white/10 border border-white/20 rounded-xl p-4 text-xs sm:text-sm text-purple-50 leading-relaxed">
+                你好！我是臺南的國小五年級學生，正在幫外國朋友設計「府城美食雙語導覽機器人」。請用簡單好懂的語氣，幫我整理【牛肉湯、蝦捲、棺材板、小卷米粉、芒果冰】這 5 道臺南小吃的：<br>
+                1. 【一句話歷史由來】（30 字以內，為什麼這道菜在臺南很有名？）<br>
+                2. 【食材意譯英文名稱】（讓外國人一看就懂裡面有什麼，單字不要太難）<br>
+                3. 【英文推薦短句】（10 個英文單字以內，適合機器人唸出來的歡迎推薦語）
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "1-2") {
+        return `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xl font-black text-tainan-indigo">步驟 1.2｜雙閱讀事實查核、填寫學習單與匯出 .txt</h3>
+              <div class="flex gap-2">
+                <button onclick="resetDefaultFoods()" class="px-3 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 text-xs font-black">✨ 填入標準範例</button>
+                <button onclick="addSixthFood()" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black">➕ 第6道私房菜</button>
+              </div>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600">
+              請檢查 e度給的英文單字是否太難（例如把小卷翻成 Neritic Squid），改寫為小五易讀的食材意譯英文，並濃縮 30 字內歷史典故。
+            </p>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div class="lg:col-span-8 overflow-x-auto border border-slate-200 rounded-2xl">
+                <table class="w-full text-left border-collapse min-w-[600px]">
+                  <thead>
+                    <tr class="bg-tainan-sand text-slate-800 text-xs font-black">
+                      <th class="p-2.5 text-center w-12">#</th>
+                      <th class="p-2.5 w-24">小吃名稱</th>
+                      <th class="p-2.5 w-36">食材意譯英文</th>
+                      <th class="p-2.5 w-44">e度歷史小典故</th>
+                      <th class="p-2.5">英文推薦短句 (TTS)</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200 text-xs">
+                    ${appState.foods.map((f, i) => `
+                      <tr>
+                        <td class="p-2 text-center font-black">
+                          #${i + 1}
+                          ${i === 5 ? `<button onclick="removeSixthFood()" class="block mx-auto text-[10px] text-rose-600 underline">刪</button>` : ""}
+                        </td>
+                        <td class="p-1.5"><input type="text" value="${escapeHtml(f.zh)}" oninput="updateFood(${i},'zh',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold" /></td>
+                        <td class="p-1.5"><input type="text" value="${escapeHtml(f.en)}" oninput="updateFood(${i},'en',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold text-slate-900" /></td>
+                        <td class="p-1.5"><input type="text" value="${escapeHtml(f.history)}" oninput="updateFood(${i},'history',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-slate-700" /></td>
+                        <td class="p-1.5"><input type="text" value="${escapeHtml(f.pitch)}" oninput="updateFood(${i},'pitch',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-tainan-indigo font-bold" /></td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+              <div class="lg:col-span-4 bg-slate-900 text-white rounded-2xl p-4 flex flex-col justify-between space-y-3">
+                <div>
+                  <div class="text-xs font-black text-amber-300 mb-1">📄 Scratch 專用 UTF-8 純文字預覽</div>
+                  <p class="text-[11px] text-slate-400 mb-2">已自動去除編號與空行，第 4 關可直接匯入清單：</p>
+                  <pre id="liveTxtPreview" class="bg-slate-950 border border-slate-700 rounded-xl p-3 text-[11px] font-mono text-emerald-300 whitespace-pre-wrap leading-relaxed min-h-[140px]">${escapeHtml(buildCleanTxt())}</pre>
+                </div>
+                <button onclick="downloadTxtFile()" class="w-full py-3 rounded-xl bg-tainan-scratchOrange hover:bg-orange-600 text-white font-black text-xs sm:text-sm shadow transition">
+                  ⬇️ 下載 01_臺南美食詞庫.txt
+                </button>
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "1-3") {
+        return `
+          <div class="space-y-5">
+            <h3 class="text-xl font-black text-tainan-indigo">步驟 1.3｜第 1 關語料品質自我檢核</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="p-4 rounded-2xl bg-purple-50 border border-purple-200 space-y-1">
+                <div class="text-sm font-black text-purple-950">1. 食材意譯好懂嗎？</div>
+                <p class="text-xs text-slate-700">外國人聽到 <em>Crispy Creamy Bread Box</em> 或 <em>Beef Soup</em>，不用查字典就能猜出裡面有什麼食材。</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
+                <div class="text-sm font-black text-amber-950">2. 歷史故事夠精煉嗎？</div>
+                <p class="text-xs text-slate-700">每道小吃都有 30 字內的府城歷史典故（如善化牛墟、安平漁港），第 6 關發表時才講得順口！</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1">
+                <div class="text-sm font-black text-emerald-950">3. .txt 檔案存好了嗎？</div>
+                <p class="text-xs text-slate-700">確認電腦資料夾裡已經有 <code class="bg-white px-1 rounded font-bold">01_臺南美食詞庫.txt</code>，且沒有多餘編號。</p>
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      // ---------------- STAGE 2 ----------------
+      if (stepObj.id === "2-1") {
+        return `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xl font-black text-tainan-indigo">步驟 2.1｜清點「12 件定量零件分裝包」（零遺失設計）</h3>
+              <span class="text-xs font-black px-3 py-1 rounded-full bg-teal-100 text-teal-900">已清點 ${appState.checkedParts.length} / ${LEGO_PARTS_LIST.length} 類</span>
+            </div>
+            <p class="text-sm text-slate-600">
+              第一次接觸 LEGO 機器人不用翻找整箱積木！請點擊下方卡片，逐一核對老師發下的「定量零件分裝包」是否齊全：
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              ${LEGO_PARTS_LIST.map(p => {
+                const checked = appState.checkedParts.includes(p.id);
+                return `
+                  <button onclick="togglePartCheck('${p.id}', 'build')" class="p-4 rounded-2xl border-2 text-left transition ${
+                    checked ? "border-tainan-spikeTeal bg-teal-50/80 shadow-sm" : "border-slate-200 bg-white hover:border-amber-300"
+                  }">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-black px-2 py-0.5 rounded bg-slate-900 text-amber-300">${p.qty}</span>
+                      <span class="text-base">${checked ? "✅" : "⬜"}</span>
+                    </div>
+                    <div class="font-black text-sm text-slate-900">${p.name}</div>
+                    <div class="text-xs text-slate-600 mt-1">${p.note}</div>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "2-2") {
+        const curAsm = LEGO_ASSEMBLY_STEPS.find(s => s.step === appState.selectedAssemblyStep) || LEGO_ASSEMBLY_STEPS[0];
+        return `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xl font-black text-tainan-indigo">步驟 2.2｜四步驟組裝「水平指針式幸運盤」</h3>
+              <div class="flex gap-1.5">
+                <span class="px-2.5 py-1 rounded-lg bg-teal-100 text-teal-950 text-xs font-black">🔌 A 埠：馬達</span>
+                <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-950 text-xs font-black">🔘 B 埠：力感測器</span>
+              </div>
+            </div>
+
+            <!-- 點選式四步驟切換按鈕 -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              ${LEGO_ASSEMBLY_STEPS.map(s => `
+                <button onclick="selectAssemblyStep(${s.step})" class="py-2.5 px-3 rounded-xl font-black text-xs sm:text-sm border-2 transition ${
+                  curAsm.step === s.step
+                    ? "border-tainan-spikeTeal bg-tainan-spikeTeal text-white shadow"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-teal-300"
+                }">
+                  組裝圖解 ${s.step} / 4
+                </button>
+              `).join("")}
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center bg-tainan-sand/60 rounded-2xl p-5 border border-amber-200">
+              <div class="lg:col-span-6">
+                ${curAsm.svg}
+              </div>
+              <div class="lg:col-span-6 space-y-3">
+                <span class="text-xs font-black px-2.5 py-1 rounded-full bg-tainan-indigo text-white">圖解步驟 ${curAsm.step}</span>
+                <h4 class="text-lg font-black text-slate-900">${curAsm.title}</h4>
+                <p class="text-sm text-slate-700 leading-relaxed">${curAsm.desc}</p>
+                <div class="p-3.5 rounded-xl bg-white border border-amber-200 text-xs text-slate-700">
+                  <strong class="text-tainan-terracotta">💡 零經驗防呆秘訣：</strong>上下兩顆黃色軸套一定要緊貼紅色長樑指針，才不會在馬達旋轉時鬆脫飛出！
+                </div>
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "2-3") {
+        return `
+          <div class="space-y-5">
+            <h3 class="text-xl font-black text-tainan-indigo">步驟 2.3｜結構穩固度與連接埠公約互檢</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="p-4 rounded-2xl bg-teal-50 border border-teal-200">
+                <div class="font-black text-sm text-teal-950 mb-1">✓ 檢查連接埠公約</div>
+                <p class="text-xs text-slate-700">中型馬達電線確實插在【A 埠】，力感測器電線確實插在【B 埠】。</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+                <div class="font-black text-sm text-amber-950 mb-1">✓ 檢查指針旋轉半徑</div>
+                <p class="text-xs text-slate-700">用手輕撥紅色長樑指針旋轉一圈，確認不會撞到主機或勾到電線。</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200">
+                <div class="font-black text-sm text-rose-950 mb-1">✓ 檢查 0° 起始對齊</div>
+                <p class="text-xs text-slate-700">長樑指針尖端正對著厚紙板圓盤的「#1 牛肉湯」扇形正中央。</p>
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      // ---------------- STAGE 3 ----------------
+      if (stepObj.id === "3-1") {
+        return `
+          <div class="space-y-5">
+            <h3 class="text-xl font-black text-tainan-indigo">步驟 3.1｜Scratch Link 藍牙三步驟連線 SPIKE 主機</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="p-5 rounded-2xl bg-slate-50 border-2 border-slate-200 space-y-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-tainan-indigo text-white text-xs font-black">第 1 步</span>
+                <h4 class="font-black text-base text-slate-900">開啟電腦藍牙與 Scratch Link</h4>
+                <p class="text-xs text-slate-600 leading-relaxed">確認電腦右下角工作列已出現藍牙與 <strong>Scratch Link</strong> 小圖示，並按下 SPIKE 主機中央電源鍵開機。</p>
+              </div>
+              <div class="p-5 rounded-2xl bg-slate-50 border-2 border-slate-200 space-y-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-tainan-spikeTeal text-white text-xs font-black">第 2 步</span>
+                <h4 class="font-black text-base text-slate-900">添加 LEGO SPIKE 擴充積木</h4>
+                <p class="text-xs text-slate-600 leading-relaxed">打開 Scratch 3.0，點擊左下角藍色「添加擴展」按鈕，選擇 <strong>LEGO Education SPIKE</strong>。</p>
+              </div>
+              <div class="p-5 rounded-2xl bg-slate-50 border-2 border-slate-200 space-y-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-black">第 3 步</span>
+                <h4 class="font-black text-base text-slate-900">認明主機名稱配對成功</h4>
+                <p class="text-xs text-slate-600 leading-relaxed">在視窗中點選自己組別的主機名稱並按下「連線」，看到綠色勾勾即代表藍牙橋接成功！</p>
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "3-2") {
+        return `
+          <div class="space-y-5">
+            <h3 class="text-xl font-black text-tainan-indigo">步驟 3.2｜第一次馬達 72° 測試與互動角度計算器</h3>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <!-- 左側積木示範 -->
+              <div class="lg:col-span-6 bg-slate-50 rounded-2xl p-5 border border-slate-200 space-y-3">
+                <div class="text-xs font-black text-tainan-spikeTeal">🧱 請在 Scratch 拼出這 3 塊測試積木：</div>
+                <div class="space-y-1.5">
+                  <div class="scratch-block scratch-hat blk-spike">當 <span class="scratch-pill">B 埠</span> 力感測器 <span class="scratch-pill">被按下</span></div>
+                  <div class="scratch-block blk-spike"><span class="scratch-pill">A 埠</span> 馬達以最短路徑轉到 <span class="scratch-pill">72</span> 度</div>
+                  <div class="scratch-block blk-control">等待 <span class="scratch-pill">1.5</span> 秒</div>
+                  <div class="scratch-block blk-spike"><span class="scratch-pill">A 埠</span> 馬達以最短路徑轉到 <span class="scratch-pill">0</span> 度</div>
+                </div>
+                <p class="text-xs text-slate-600 pt-2">
+                  圓盤一圈 360° 平分給 5 道小吃：<code class="bg-white px-1 rounded font-bold">360° ÷ 5 = 72°</code>！按下 B 埠力感測器，指針就會從 #1 轉到 #2 再回到 #1。
+                </p>
+              </div>
+
+              <!-- 右側互動 72° 角度計算器 -->
+              <div class="lg:col-span-6 bg-amber-50/70 rounded-2xl p-5 border-2 border-amber-300 space-y-4 text-center">
+                <div class="text-xs font-black text-amber-900">🧮 點選小吃編號，觀察 (編號 - 1) × 72° 指針位置</div>
+                <div class="flex justify-center gap-2 flex-wrap">
+                  ${[1, 2, 3, 4, 5].map(n => `
+                    <button onclick="previewMotorAngle(${n})" class="px-3.5 py-2 rounded-xl bg-white hover:bg-tainan-terracotta hover:text-white border border-amber-300 font-black text-xs shadow-sm transition">
+                      #${n} ${appState.foods[n-1]?.zh || ""}
+                    </button>
+                  `).join("")}
+                </div>
+                <div class="relative w-36 h-36 mx-auto bg-white rounded-full border-4 border-tainan-spikeTeal flex items-center justify-center shadow-inner">
+                  <div id="miniCalcNeedle" class="w-1.5 h-14 bg-red-600 rounded-full origin-bottom -translate-y-7 transition-transform duration-500"></div>
+                  <div class="w-4 h-4 rounded-full bg-amber-500 absolute"></div>
+                </div>
+                <div id="miniCalcReadout" class="text-xs sm:text-sm font-bold text-slate-800">
+                  抽到第 <strong>#1</strong> 號小吃 → 公式 <code class="bg-amber-100 px-1.5 py-0.5 rounded font-bold text-tainan-terracotta">(1 - 1) × 72° = 0°</code>
+                </div>
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "3-3") {
+        return `
+          <div class="space-y-5">
+            <h3 class="text-xl font-black text-tainan-indigo">步驟 3.3｜藍牙訊號與馬達點頭測試檢核</h3>
+            <div class="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+              <div class="font-black text-base text-emerald-950">🎉 恭喜完成零經驗第一道機電關卡！請確認：</div>
+              <ul class="list-disc list-inside text-xs sm:text-sm text-slate-700 space-y-1.5">
+                <li>按下實體紅色力感測器（B 埠）時，A 埠馬達有反應並轉動 72°。</li>
+                <li>若馬達轉動方向與圓盤編號順序相反，只要把公式改成負角度或調整圓盤順序即可。</li>
+              </ul>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      // ---------------- STAGE 4 ----------------
+      if (stepObj.id === "4-1") {
+        return `
+          <div class="space-y-5">
+            <h3 class="text-xl font-black text-tainan-indigo">步驟 4.1｜一秒匯入 .txt 清單與舞台造型順序對齊</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="p-5 rounded-2xl bg-orange-50 border border-orange-200 space-y-2">
+                <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-tainan-scratchOrange text-white">動作 A・匯入美食清單</span>
+                <h4 class="font-black text-base text-slate-900">在舞台清單框按「右鍵 → 匯入」</h4>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  打開老師提供的半成品範本，在舞台上的「美食清單」監視窗內按滑鼠<strong>右鍵 → 匯入</strong>，選擇第 1 關下載的 <code class="bg-white px-1 rounded font-bold">01_臺南美食詞庫.txt</code>，5 道雙語推薦句就會一秒自動填入！
+                </p>
+              </div>
+              <div class="p-5 rounded-2xl bg-purple-50 border border-purple-200 space-y-2">
+                <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-tainan-aiPurple text-white">動作 B・核對 1–5 號造型順序</span>
+                <h4 class="font-black text-base text-slate-900">清單編號 ＝ 造型編號 ＝ 圓盤編號</h4>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  點開角色「造型」分頁，確認第 1～5 張圖片順序與清單完全一致（1牛肉湯、2蝦捲、3棺材板、4小卷米粉、5芒果冰），這樣抽籤才不會圖文不符！
+                </p>
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "4-2") {
+        const curBlk = BLOCK_INSPECTOR_ITEMS.find(b => b.id === appState.selectedBlockId) || BLOCK_INSPECTOR_ITEMS[2];
+        return `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xl font-black text-tainan-indigo">步驟 4.2｜互動積木解析器（點擊積木查看原理與防呆）</h3>
+              <span class="text-xs font-bold text-slate-500">點擊下方任一積木塊查看詳細說明</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div class="lg:col-span-7 space-y-2.5 bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                ${BLOCK_INSPECTOR_ITEMS.map(b => `
+                  <div onclick="selectInspectorBlock('${b.id}')" class="p-2.5 rounded-xl cursor-pointer transition border-2 ${
+                    curBlk.id === b.id ? "border-tainan-terracotta bg-amber-50/90 shadow-sm" : "border-transparent hover:bg-white"
+                  }">
+                    ${b.blockHtml}
+                  </div>
+                `).join("")}
+              </div>
+
+              <div class="lg:col-span-5 bg-slate-900 text-white rounded-2xl p-5 space-y-3">
+                <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">${curBlk.tag}</span>
+                <h4 class="text-base font-black text-amber-300">${curBlk.title}</h4>
+                <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${curBlk.explain}</p>
+                <div class="pt-3 border-t border-slate-700 text-xs text-rose-300">
+                  <strong>⚠️ 常見錯誤提醒：</strong>不要把「清單的長度」與「清單的第 ( ) 項」搞混，前者給隨機取數用，後者給語音朗讀用！
+                </div>
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "4-3") {
+        return `
+          <div class="space-y-5">
+            <h3 class="text-xl font-black text-tainan-indigo">步驟 4.3｜圖文與指針同步校準測試（連按 5 次驗證）</h3>
+            <div class="p-5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2 text-xs sm:text-sm text-slate-700">
+              <div class="font-black text-amber-950 text-base">🎯 過關測試標準：</div>
+              <p>連續按下 B 埠力感測器 5 次，每次抽籤後，請核對「<strong>LEGO 長樑指針指的小吃</strong>」與「<strong>電腦螢幕顯示的小吃照片</strong>」是否 100% 相同，完成後記得按下「檔案 → 儲存到你的電腦」！</p>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      // ---------------- STAGE 5 ----------------
+      if (stepObj.id === "5-1") {
+        return `
+          <div class="space-y-5">
+            <h3 class="text-xl font-black text-tainan-indigo">步驟 5.1｜加入 Scratch「文字轉語音 (TTS)」英文播報</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
+              <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-2">
+                <div class="text-xs font-black text-emerald-700">🧱 接在「造型換成」積木正下方：</div>
+                <div class="space-y-1.5">
+                  <div class="scratch-block blk-tts">語音設為 <span class="scratch-pill">英語 (English)</span></div>
+                  <div class="scratch-block blk-tts">朗讀 <span class="scratch-reporter blk-list"><span class="scratch-pill">美食清單</span> 的第 <span class="scratch-reporter blk-variables">隨機美食編號</span> 項</span></div>
+                </div>
+              </div>
+              <div class="space-y-2 text-xs sm:text-sm text-slate-700">
+                <h4 class="font-black text-base text-slate-900">讓機器人開口向國際友人推薦！</h4>
+                <p>點擊 Scratch 左下角「添加擴展 → 文字轉語音」，接上這兩塊積木後，只要指針一停下，電腦就會用標準英語唸出該道小吃的英文名稱與推薦短句！</p>
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "5-2") {
+        const foods5 = appState.foods.slice(0, 5);
+        const curItem = foods5[simCurrentIdx] || foods5[0];
+        const curNum = simCurrentIdx + 1;
+        const curDeg = (curNum - 1) * 72;
+        const isTest = appState.simMode === "test";
+
+        return `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-lg sm:text-xl font-black text-tainan-indigo">步驟 5.2｜s3 + LEGO 雙向即時互動模擬器</h3>
+              <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button onclick="toggleSimMode('test')" class="px-3 py-1 rounded-lg text-xs font-black transition ${isTest ? "bg-tainan-indigo text-white shadow" : "text-slate-600"}">🔧 測試模式</button>
+                <button onclick="toggleSimMode('blind')" class="px-3 py-1 rounded-lg text-xs font-black transition ${!isTest ? "bg-tainan-terracotta text-white shadow" : "text-slate-600"}">🎁 盲抽發表模式</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center bg-tainan-sand/50 rounded-2xl p-4 sm:p-5 border border-amber-200">
+              <!-- 左側 LEGO 轉盤 -->
+              <div class="lg:col-span-5 flex flex-col items-center space-y-3 bg-white rounded-2xl p-4 border border-slate-200">
+                <div class="w-full flex justify-between text-xs font-black">
+                  <span class="text-tainan-spikeTeal">LEGO SPIKE 轉盤端</span>
+                  <span id="simAngleText" class="font-mono text-slate-600">A埠馬達角度：${curDeg}°</span>
+                </div>
+                <div class="w-56 h-56">
+                  <svg viewBox="0 0 300 300" class="w-full h-full">
+                    <g transform="translate(150,150)">
+                      <path d="M0,0 L0,-130 A130,130 0 0,1 123.6,-40.2 Z" fill="#FEE2E2" stroke="#FFF" stroke-width="3"/>
+                      <path d="M0,0 L123.6,-40.2 A130,130 0 0,1 76.4,105.2 Z" fill="#FFEDD5" stroke="#FFF" stroke-width="3"/>
+                      <path d="M0,0 L76.4,105.2 A130,130 0 0,1 -76.4,105.2 Z" fill="#FEF3C7" stroke="#FFF" stroke-width="3"/>
+                      <path d="M0,0 L-76.4,105.2 A130,130 0 0,1 -123.6,-40.2 Z" fill="#E0F2FE" stroke="#FFF" stroke-width="3"/>
+                      <path d="M0,0 L-123.6,-40.2 A130,130 0 0,1 0,-130 Z" fill="#F3E8FF" stroke="#FFF" stroke-width="3"/>
+                      <text x="45" y="-75" text-anchor="middle" font-size="22">${foods5[0]?.emoji || "🍲"}</text>
+                      <text x="45" y="-56" text-anchor="middle" font-size="11" font-weight="900" fill="#991B1B">#1 ${escapeHtml(foods5[0]?.zh)}</text>
+                      <text x="82" y="25" text-anchor="middle" font-size="22">${foods5[1]?.emoji || "🍤"}</text>
+                      <text x="82" y="44" text-anchor="middle" font-size="11" font-weight="900" fill="#9A3412">#2 ${escapeHtml(foods5[1]?.zh)}</text>
+                      <text x="0" y="92" text-anchor="middle" font-size="22">${foods5[2]?.emoji || "🍞"}</text>
+                      <text x="0" y="110" text-anchor="middle" font-size="11" font-weight="900" fill="#92400E">#3 ${escapeHtml(foods5[2]?.zh)}</text>
+                      <text x="-82" y="25" text-anchor="middle" font-size="22">${foods5[3]?.emoji || "🦑"}</text>
+                      <text x="-82" y="44" text-anchor="middle" font-size="11" font-weight="900" fill="#075985">#4 ${escapeHtml(foods5[3]?.zh)}</text>
+                      <text x="-45" y="-75" text-anchor="middle" font-size="22">${foods5[4]?.emoji || "🥭"}</text>
+                      <text x="-45" y="-56" text-anchor="middle" font-size="11" font-weight="900" fill="#6B21A8">#5 ${escapeHtml(foods5[4]?.zh)}</text>
+                    </g>
+                    <circle cx="150" cy="150" r="130" fill="none" stroke="#0F9D9A" stroke-width="5"/>
+                    <g id="simPointer" style="transform: rotate(${simWheelDeg}deg);">
+                      <rect x="143" y="32" width="14" height="126" rx="7" fill="#DC2626" stroke="#7F1D1D" stroke-width="2"/>
+                      <polygon points="150,18 140,38 160,38" fill="#DC2626"/>
+                      <circle cx="150" cy="150" r="15" fill="#F59E0B" stroke="#78350F" stroke-width="3"/>
+                    </g>
+                  </svg>
+                </div>
+                <button onclick="spinSimulatorWheel()" class="w-full py-3 rounded-xl bg-tainan-terracotta hover:bg-red-700 text-white font-black text-xs sm:text-sm shadow active:scale-95 transition">
+                  🔘 按下 B 埠力感測器（啟動轉盤抽籤）
+                </button>
+              </div>
+
+              <!-- 右側 Scratch 舞台 -->
+              <div class="lg:col-span-7 space-y-3 bg-white rounded-2xl p-4 sm:p-5 border-2 border-amber-300">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <span class="text-xs font-black text-slate-700">Scratch 3.0 舞台輸出畫面</span>
+                  ${isTest ? `<span id="simVarText" class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-orange-100 text-orange-900">隨機美食編號 = ${curNum}</span>` : `<span class="text-xs font-bold text-rose-600">🎁 盲抽模式已隱藏變數</span>`}
+                </div>
+
+                <div class="flex items-center gap-4">
+                  <div id="simEmojiText" class="w-20 h-20 rounded-2xl bg-amber-100 flex items-center justify-center text-5xl shrink-0">${curItem.emoji || "🍲"}</div>
+                  <div class="space-y-1 flex-1">
+                    <span id="simZhText" class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-red-100 text-tainan-terracotta">#${curNum} 臺南${escapeHtml(curItem.zh)}</span>
+                    <h4 id="simEnText" class="text-xl font-black text-slate-900">${escapeHtml(curItem.en)}</h4>
+                    <p id="simPitchText" class="text-xs sm:text-sm font-bold text-tainan-indigo">"${escapeHtml(curItem.pitch)}"</p>
+                    <button onclick="speakSimDish()" class="mt-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">🔊 重播英語朗讀</button>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-purple-50 border border-purple-200 text-xs">
+                  <div class="font-black text-tainan-aiPurple mb-0.5">🎤 學生口語導覽小抄（e度歷史典故）：</div>
+                  <p id="simHistText" class="text-slate-700 leading-relaxed">${escapeHtml(curItem.history)}</p>
+                </div>
+
+                ${isTest ? `
+                  <div class="p-3 rounded-xl bg-slate-900 text-slate-300 text-[11px] font-mono">
+                    <div class="text-amber-300 font-bold mb-1">📋 美食清單監看窗（測試模式可見）：</div>
+                    <ol class="list-decimal list-inside space-y-0.5">
+                      ${foods5.map(f => `<li>${escapeHtml(f.en)}. ${escapeHtml(f.pitch)}</li>`).join("")}
+                    </ol>
+                  </div>
+                ` : ""}
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "5-3") {
+        return `
+          <div class="space-y-5">
+            <h3 class="text-xl font-black text-tainan-indigo">步驟 5.3｜盲抽隱藏與電線防纏繞檢核</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200">
+                <div class="font-black text-sm text-rose-950 mb-1">1. 切換「盲抽發表模式」</div>
+                <p class="text-xs text-slate-700">到 Scratch 的「變數」與「清單」積木區，把「美食清單」和「隨機美食編號」前面的<strong>藍色勾勾取消</strong>，舞台畫面才會乾淨又神秘！</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-teal-50 border border-teal-200">
+                <div class="font-black text-sm text-teal-950 mb-1">2. 確認絕對角度不纏線</div>
+                <p class="text-xs text-slate-700">確認馬達積木使用的是「以最短路徑轉到 ( ) 度」，電線不會被轉盤捲入。</p>
+              </div>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      // ---------------- STAGE 6 ----------------
+      if (stepObj.id === "6-1") {
+        return `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xl font-black text-tainan-indigo">步驟 6.1｜雙語文化導覽員口語提示卡（自動彙整第 1 關資料）</h3>
+              <span class="text-xs font-black px-3 py-1 rounded-full bg-amber-100 text-amber-950">博覽會發表小抄</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600">
+              博覽會進行時：先請遊客按下 B 埠力感測器 → 等機器人用英文唸出菜名與推薦句後，你再看著下方提示卡，用熱情口吻向客人介紹這道小吃的歷史故事！
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${appState.foods.slice(0, 5).map((f, i) => `
+                <div class="p-4 rounded-2xl bg-tainan-sand/70 border border-amber-200 space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-black text-sm text-tainan-terracotta">#${i + 1} ${escapeHtml(f.zh)} (${escapeHtml(f.en)})</span>
+                    <span class="text-lg">${f.emoji || "🍽️"}</span>
+                  </div>
+                  <div class="text-xs font-bold text-tainan-indigo">🤖 機器人唸："${escapeHtml(f.pitch)}"</div>
+                  <div class="text-xs text-slate-700">🗣️ 你接著說：「${escapeHtml(f.history)}」</div>
+                </div>
+              `).join("")}
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "6-2") {
+        const doneCount = appState.completedSteps.length;
+        return `
+          <div class="space-y-5">
+            <h3 class="text-xl font-black text-tainan-indigo">步驟 6.2｜榮譽徽章牆與 A4 結業證書產生器</h3>
+            <!-- 6枚關卡徽章 -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              ${STAGES.map(st => {
+                const stDone = st.steps.every(s => appState.completedSteps.includes(s.id));
+                return `
+                  <div class="p-3 rounded-2xl border-2 text-center transition ${
+                    stDone ? "border-amber-400 bg-amber-50 shadow-sm" : "border-slate-200 bg-slate-100 opacity-55 grayscale"
+                  }">
+                    <div class="text-2xl mb-1">${st.badgeIcon}</div>
+                    <div class="text-xs font-black text-slate-900">${st.badgeName}</div>
+                    <div class="text-[10px] font-bold mt-1 ${stDone ? "text-emerald-700" : "text-slate-500"}">${stDone ? "★ 已獲得" : "第" + st.id + "關解鎖"}</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+
+            <!-- 證書輸入與預覽 -->
+            <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-300 p-5 space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-black text-slate-700 mb-1">班級座號</label>
+                  <input type="text" value="${escapeHtml(appState.studentClass)}" oninput="updateStudentField('studentClass', this.value)" placeholder="例：五年甲班 08號" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm font-bold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-black text-slate-700 mb-1">學生姓名</label>
+                  <input type="text" value="${escapeHtml(appState.studentName)}" oninput="updateStudentField('studentName', this.value)" placeholder="請輸入你的姓名" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm font-bold" />
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl border-4 border-double border-amber-400 p-5 text-center space-y-2">
+                <div class="text-[11px] font-black tracking-widest text-tainan-terracotta">TAINAN BILINGUAL AI & ROBOTICS</div>
+                <div class="text-xl font-black text-slate-900">榮 譽 結 業 證 書</div>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  茲證明 <span id="certClsDisplay" class="font-black underline decoration-amber-400">${escapeHtml(appState.studentClass) || "五年＿＿班 ＿＿號"}</span>
+                  <span id="certNameDisplay" class="font-black text-tainan-terracotta underline decoration-amber-400 mx-1">${escapeHtml(appState.studentName) || "＿＿＿＿＿"}</span> 同學<br>
+                  完成《府城美食雙語小當家：e度 AI × Scratch 3.0 × LEGO SPIKE》六節課實作任務（總進度 ${doneCount} / 18 步），具備 AI 雙閱讀查核、運算思維與機電整合能力，特頒此狀！
+                </p>
+              </div>
+
+              <button onclick="prepareAndPrint()" class="w-full py-3 rounded-2xl bg-tainan-indigo hover:bg-slate-800 text-white font-black text-xs sm:text-sm shadow transition">
+                🖨️ 一鍵列印 A4 雙語學習單與榮譽結業證書
+              </button>
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      if (stepObj.id === "6-3") {
+        return `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xl font-black text-tainan-indigo">步驟 6.3｜3 分鐘「12 件定量零件」拆解歸位核對</h3>
+              <span class="text-xs font-black px-3 py-1 rounded-full bg-rose-100 text-rose-900">已歸位 ${appState.teardownParts.length} / ${LEGO_PARTS_LIST.length} 類</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600">
+              發表結束後，請小心拔除連接線與軸套，點選下方清單確認每一件零件都已放回夾鏈袋中，達成零遺失完美收尾！
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              ${LEGO_PARTS_LIST.map(p => {
+                const returned = appState.teardownParts.includes(p.id);
+                return `
+                  <button onclick="togglePartCheck('${p.id}', 'teardown')" class="p-3.5 rounded-2xl border-2 text-left transition ${
+                    returned ? "border-emerald-500 bg-emerald-50" : "border-slate-200 bg-white hover:border-rose-300"
+                  }">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-black px-2 py-0.5 rounded bg-slate-800 text-white">${p.qty}</span>
+                      <span>${returned ? "✅ 已裝袋" : "⬜ 待清點"}</span>
+                    </div>
+                    <div class="font-black text-xs sm:text-sm text-slate-900">${p.name}</div>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+            ${completeBtnHtml}
+          </div>
+        `;
+      }
+
+      return "";
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. 主渲染引擎 (同步更新 Tier 1 導覽、Tier 2 步驟條與主工作區)
+    // -----------------------------------------------------------------------
+    function renderApp() {
+      // 1. 計算全域進度 (18 步)
+      const totalSteps = 18;
+      const doneTotal = appState.completedSteps.length;
+      const pct = Math.round((doneTotal / totalSteps) * 100);
+      document.getElementById("globalProgressBar").style.width = `${pct}%`;
+      document.getElementById("globalProgressText").textContent = `${doneTotal}/${totalSteps}`;
+
+      // 2. 渲染 Tier 1 六大階段導覽列
+      const stageNavEl = document.getElementById("tier1StageNav");
+      stageNavEl.innerHTML = STAGES.map(st => {
+        const isCurrent = st.id === appState.activeStage;
+        const stDoneCount = st.steps.filter(s => appState.completedSteps.includes(s.id)).length;
+        const isAllDone = stDoneCount === 3;
+
+        return `
+          <button onclick="selectStage(${st.id})" class="p-2.5 rounded-2xl border-2 text-left transition flex flex-col justify-between ${
+            isCurrent
+              ? "border-tainan-terracotta bg-tainan-terracotta text-white shadow-md"
+              : isAllDone
+              ? "border-emerald-300 bg-emerald-50/80 text-slate-900 hover:border-emerald-400"
+              : "border-slate-200 bg-white text-slate-800 hover:border-amber-300"
+          }">
+            <div class="flex items-center justify-between w-full text-[10px] font-extrabold opacity-90">
+              <span>STAGE ${st.id}</span>
+              <span>${isAllDone ? "★ 過關" : `${stDoneCount}/3`}</span>
+            </div>
+            <div class="text-xs font-black truncate mt-0.5">${st.shortNav}</div>
+          </button>
+        `;
+      }).join("");
+
+      // 3. 更新當前關卡標頭與 Tier 2 子任務步驟條
+      const currentStage = STAGES.find(s => s.id === appState.activeStage) || STAGES[0];
+      const currentStep = currentStage.steps[appState.activeStepIndex] || currentStage.steps[0];
+      const stageDoneCount = currentStage.steps.filter(s => appState.completedSteps.includes(s.id)).length;
+
+      document.getElementById("stageBadgeTag").textContent = `STAGE ${currentStage.id} / 6`;
+      document.getElementById("stageTimeTag").textContent = `⏱️ 本節時長：${currentStage.time}`;
+      document.getElementById("stageConceptTag").textContent = `核心概念：${currentStage.concept}`;
+      document.getElementById("stageMainTitle").textContent = currentStage.title;
+      document.getElementById("stageStatusPill").textContent = `本關完成度：${stageDoneCount} / 3 步`;
+
+      const tier2NavEl = document.getElementById("tier2StepNav");
+      tier2NavEl.innerHTML = currentStage.steps.map((step, idx) => {
+        const isStepActive = idx === appState.activeStepIndex;
+        const isStepDone = appState.completedSteps.includes(step.id);
+
+        return `
+          <button onclick="selectStep(${idx})" class="p-3 rounded-2xl border-2 text-left transition flex items-center justify-between gap-2 ${
+            isStepActive
+              ? "border-tainan-indigo bg-tainan-indigo text-white shadow"
+              : isStepDone
+              ? "border-emerald-300 bg-emerald-50 text-emerald-950"
+              : "border-slate-200 bg-slate-50 text-slate-700 hover:border-amber-300"
+          }">
+            <div>
+              <div class="text-[10px] font-extrabold opacity-80">⏱️ ${step.time}</div>
+              <div class="text-xs sm:text-sm font-black mt-0.5">${step.label}</div>
+            </div>
+            <span class="text-base shrink-0">${isStepDone ? "✅" : isStepActive ? "👉" : "○"}</span>
+          </button>
+        `;
+      }).join("");
+
+      // 4. 注入當前子任務工作區內容
+      const wsEl = document.getElementById("subtaskWorkspace");
+      wsEl.classList.remove("panel-fade");
+      void wsEl.offsetWidth; // 觸發重繪動畫
+      wsEl.classList.add("panel-fade");
+      wsEl.innerHTML = renderWorkspaceContent(currentStage, currentStep);
+
+      // 5. 更新底部上下一步導覽指示
+      document.getElementById("bottomStepIndicator").textContent = `目前位置：第 ${currentStage.id} 關・步驟 ${appState.activeStepIndex + 1} / 3`;
+      document.getElementById("prevStepBtn").disabled = (appState.activeStage === 1 && appState.activeStepIndex === 0);
+      document.getElementById("prevStepBtn").classList.toggle("opacity-40", appState.activeStage === 1 && appState.activeStepIndex === 0);
+    }
+
+    window.onload = function () {
+      loadState();
+      updateTimerUI();
+      renderApp();
+    };
+  </script>
+</body>
+</html>
